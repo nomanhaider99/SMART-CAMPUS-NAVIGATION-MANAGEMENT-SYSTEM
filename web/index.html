@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Smart Campus</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 2 3 7l9 5 9-5-9-5Zm-6 8.2V15c0 1.7 2.7 4 6 4s6-2.3 6-4v-4.8l-6 3.3-6-3.3Z" fill="currentColor"/></svg>
+      </div>
+      <div>
+        <h1>Smart Campus</h1>
+        <p class="sub">Navigation &amp; Management System · DSA Project</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <div class="here-pill" title="Your current location">
+        <span class="dot"></span> You are at <strong id="herePill">Main Gate</strong>
+      </div>
+      <button class="icon-btn" id="themeBtn" title="Toggle dark mode" aria-label="Toggle dark mode">
+        <svg viewBox="0 0 24 24" width="18" height="18"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" fill="currentColor"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-view="navigate">
+      <span class="tab-num">1</span> Navigate
+    </button>
+    <button class="tab" data-view="find">
+      <span class="tab-num">2</span> Search
+    </button>
+    <button class="tab" data-view="book">
+      <span class="tab-num">3</span> Book Rooms
+    </button>
+    <button class="tab" data-view="learn">
+      <span class="tab-num">?</span> How it works
+    </button>
+  </nav>
+
+  <main>
+    <!-- ================= NAVIGATE ================= -->
+    <section class="view active" id="view-navigate">
+      <div class="grid nav-grid">
+        <div class="stack-col">
+        <div class="card map-card">
+          <div class="card-head">
+            <div>
+              <h2>Campus map</h2>
+              <p class="hint">Click any building to walk there</p>
+            </div>
+            <span class="ds-tag">Menu 1 · 4</span>
+          </div>
+          <svg id="map" viewBox="0 0 800 540" role="img" aria-label="Campus map"></svg>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3>All places</h3>
+            <span class="ds-tag">Array / Python list</span>
+          </div>
+          <div id="placeList" class="place-list"></div>
+        </div>
+        </div>
+
+        <div class="stack-col">
+          <div class="card here-card">
+            <p class="eyebrow">Current location</p>
+            <h2 id="hereName">Main Gate</h2>
+            <p id="hereInfo" class="muted">Entry point of the campus</p>
+            <button class="btn" id="backBtn">
+              <svg viewBox="0 0 24 24" width="16" height="16"><path d="M10 6 4 12l6 6M4 12h16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Go back
+            </button>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Back history</h3>
+              <span class="ds-tag stack">Stack · LIFO</span>
+            </div>
+            <p class="hint">Every move <code>push</code>es where you were. “Go back” <code>pop</code>s the top.</p>
+            <div id="stackViz" class="stack-viz"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Recently visited</h3>
+              <span class="ds-tag list">Linked List · max 5</span>
+            </div>
+            <p class="hint">Newest place is added at the <b>head</b>; the oldest drops off the tail.</p>
+            <div id="listViz" class="chain"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= SEARCH ================= -->
+    <section class="view" id="view-find">
+      <div class="grid two">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Search a place</h2>
+              <p class="hint">Type part of a name, e.g. “lab” or “block”</p>
+            </div>
+            <span class="ds-tag search">Linear Search · O(n)</span>
+          </div>
+          <form id="searchForm" class="inline-form">
+            <input id="searchInput" placeholder="search word…" autocomplete="off">
+            <button class="btn primary">Search</button>
+          </form>
+          <div id="linearViz" class="cells"></div>
+          <p id="linearNote" class="note"></p>
+          <div id="searchResults" class="results"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Find a room by code</h2>
+              <p class="hint">Rooms are kept <b>sorted by code</b>, so we can halve the list each step</p>
+            </div>
+            <span class="ds-tag search">Binary Search · O(log n)</span>
+          </div>
+          <form id="roomForm" class="inline-form">
+            <input id="roomInput" placeholder="room code, e.g. CS-LAB" autocomplete="off" list="roomCodes">
+            <button class="btn primary">Find</button>
+          </form>
+          <div id="roomChips" class="chips"></div>
+          <div id="binaryViz" class="cells room-cells"></div>
+          <ol id="binarySteps" class="steps"></ol>
+          <div id="roomResult" class="results"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= BOOK ================= -->
+    <section class="view" id="view-book">
+      <div class="grid book-grid">
+        <div class="card">
+          <div class="card-head">
+            <h2>Request a room</h2>
+            <span class="ds-tag queue">Menu 7 · enqueue</span>
+          </div>
+          <form id="bookForm" class="form">
+            <label>Room code
+              <input id="bookCode" placeholder="e.g. LIB-1" list="roomCodes" autocomplete="off">
+            </label>
+            <label>Your name
+              <input id="bookName" placeholder="e.g. Ali" autocomplete="off">
+            </label>
+            <label>Hour (8–17)
+              <input id="bookHour" type="number" placeholder="10" min="0" max="23">
+            </label>
+            <button class="btn primary full">Add request to queue</button>
+          </form>
+          <datalist id="roomCodes"></datalist>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Pending requests</h2>
+              <p class="hint">First come, first served: requests leave from the <b>front</b>.</p>
+            </div>
+            <span class="ds-tag queue">Queue · FIFO</span>
+          </div>
+          <div id="queueViz" class="chain queue-chain"></div>
+          <button class="btn primary" id="processBtn">
+            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Process all requests
+          </button>
+          <ul id="processLog" class="log"></ul>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Approved bookings</h2>
+            <p class="hint">Before approving, a <b>linear search</b> checks this list for the same room &amp; hour.</p>
+          </div>
+          <span class="ds-tag">approved list</span>
+        </div>
+        <div class="timetable-wrap"><table id="timetable" class="timetable"></table></div>
+      </div>
+    </section>
+
+    <!-- ================= LEARN ================= -->
+    <section class="view" id="view-learn">
+      <div class="card intro">
+        <h2>What is inside this project?</h2>
+        <p>A campus helper that lets a student <b>walk between buildings</b>, <b>go back</b>, see <b>recent places</b>,
+          <b>search</b> places and rooms, and <b>book rooms</b>. Each feature is powered by one classic data structure
+          written by hand in <code>structures.py</code>. No Python built-in shortcuts are used for the structures themselves.</p>
+      </div>
+
+      <div class="ds-grid">
+        <article class="card ds-card">
+          <span class="ds-tag stack">Stack</span>
+          <h3>Go back button</h3>
+          <p>Last place in, first place out (LIFO). Like the browser back button.</p>
+          <dl><dt>push</dt><dd>O(1)</dd><dt>pop</dt><dd>O(1)</dd></dl>
+          <pre>back_stack.push(current)
+current = back_stack.pop()</pre>
+        </article>
+        <article class="card ds-card">
+          <span class="ds-tag list">Singly Linked List</span>
+          <h3>Recently visited (max 5)</h3>
+          <p>Nodes joined by <code>next</code> pointers. New visit goes to the head; duplicates are removed; size &gt; 5 trims the tail.</p>
+          <dl><dt>add_front</dt><dd>O(1)</dd><dt>remove</dt><dd>O(n)</dd><dt>remove_last</dt><dd>O(n)</dd></dl>
+          <pre>recent.remove(place)
+recent.add_front(place)
+if recent.size &gt; 5: recent.remove_last()</pre>
+        </article>
+        <article class="card ds-card">
+          <span class="ds-tag queue">Queue (linked)</span>
+          <h3>Room booking requests</h3>
+          <p>First in, first out (FIFO). Fair: whoever asked first is processed first. Built with <code>front</code> and <code>rear</code> pointers.</p>
+          <dl><dt>enqueue</dt><dd>O(1)</dd><dt>dequeue</dt><dd>O(1)</dd></dl>
+          <pre>booking_queue.enqueue([name, code, hour])
+req = booking_queue.dequeue()</pre>
+        </article>
+        <article class="card ds-card">
+          <span class="ds-tag search">Linear Search</span>
+          <h3>Search places &amp; clash check</h3>
+          <p>Checks every item one by one. Works on unsorted data and partial matches (“lab” finds “Lab Block”).</p>
+          <dl><dt>time</dt><dd>O(n)</dd></dl>
+          <pre>linear_search(places, lambda p: word in p[0].lower())</pre>
+        </article>
+        <article class="card ds-card">
+          <span class="ds-tag search">Binary Search</span>
+          <h3>Find room by code</h3>
+          <p>Rooms are sorted by code. Look at the middle, then throw away the half that can’t contain the answer.</p>
+          <dl><dt>time</dt><dd>O(log n)</dd></dl>
+          <pre>mid = (low + high) // 2
+if value &lt; target: low = mid + 1
+else: high = mid - 1</pre>
+        </article>
+        <article class="card ds-card">
+          <span class="ds-tag">Array (list)</span>
+          <h3>Places, rooms, approved</h3>
+          <p>Fixed data is stored in lists for direct access by index, e.g. <code>places[n - 1]</code> in O(1).</p>
+          <dl><dt>index</dt><dd>O(1)</dd><dt>append</dt><dd>O(1)</dd></dl>
+          <pre>place = places[n - 1]
+approved.append([name, code, hour])</pre>
+        </article>
+      </div>
+
+      <div class="card">
+        <h2>Architecture</h2>
+        <div class="arch">
+          <div class="arch-box"><b>Browser</b><span>index.html · app.js<br>draws the structures</span></div>
+          <div class="arch-arrow">JSON ⇄</div>
+          <div class="arch-box"><b>campus.py</b><span>same functions as main.py<br>(go_to, book_room …)</span></div>
+          <div class="arch-arrow">imports</div>
+          <div class="arch-box accent"><b>structures.py</b><span>Stack · Queue · LinkedList<br>linear &amp; binary search</span></div>
+        </div>
+        <p class="muted small">The Python code runs either on a local server (<code>python app.py</code>) or, on the deployed site, directly inside the browser using <b>Pyodide</b> (Python compiled to WebAssembly). Same code both ways. The original console version still works: <code>python main.py</code>.</p>
+      </div>
+    </section>
+
+    <!-- ============ BEHIND THE SCENES ============ -->
+    <section class="card console">
+      <div class="card-head">
+        <div>
+          <h3><span class="pulse"></span> Behind the scenes: Python operations</h3>
+          <p id="engine" class="engine">Python: starting…</p>
+        </div>
+        <button class="btn ghost small" id="resetBtn" title="Restore the starting state">Reset demo</button>
+      </div>
+      <ol id="opsLog" class="ops"></ol>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="loading" class="loading" role="status" aria-live="polite">
+    <div class="loading-box">
+      <div class="spinner" aria-hidden="true"></div>
+      <b>Starting Smart Campus</b>
+      <span id="loadingMsg">Connecting…</span>
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

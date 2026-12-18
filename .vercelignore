@@ -1,0 +1,8 @@
+# Vercel only needs the website + the two Python logic files.
+# app.py / main.py are for running locally; hiding them stops Vercel
+# from trying to run them as a Python server.
+app.py
+main.py
+render.yaml
+__pycache__
+public
