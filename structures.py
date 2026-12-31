@@ -125,3 +125,105 @@ def binary_search(items, target, key):
         else:
             high = mid - 1
     return -1
+
+
+class MinHeap:
+    """Binary heap stored in a list. The smallest priority is always at index 0."""
+
+    def __init__(self):
+        self.items = []
+
+    def push(self, priority, data):
+        self.items.append((priority, data))
+        i = len(self.items) - 1
+        while i > 0:
+            parent = (i - 1) // 2
+            if self.items[parent][0] <= self.items[i][0]:
+                break
+            self.items[parent], self.items[i] = self.items[i], self.items[parent]
+            i = parent
+
+    def pop(self):
+        if not self.items:
+            return None
+        top = self.items[0]
+        last = self.items.pop()
+        if self.items:
+            self.items[0] = last
+            i = 0
+            while True:
+                small = i
+                for child in (2 * i + 1, 2 * i + 2):
+                    if child < len(self.items) and self.items[child][0] < self.items[small][0]:
+                        small = child
+                if small == i:
+                    break
+                self.items[small], self.items[i] = self.items[i], self.items[small]
+                i = small
+        return top
+
+    def is_empty(self):
+        return len(self.items) == 0
+
+
+class Graph:
+    """Weighted, undirected graph stored as an adjacency list."""
+
+    def __init__(self):
+        self.adj = {}
+
+    def add_node(self, name):
+        if name not in self.adj:
+            self.adj[name] = []
+
+    def add_edge(self, a, b, weight):
+        self.add_node(a)
+        self.add_node(b)
+        self.adj[a].append((b, weight))
+        self.adj[b].append((a, weight))
+
+    def neighbours(self, name):
+        return self.adj[name]
+
+
+def dijkstra(graph, start, goal=None):
+    """Shortest distances from start. Stops early once goal is settled.
+
+    Returns (dist, prev, order):
+      dist  - best known distance to each node reached
+      prev  - the node we came from, used to rebuild the path
+      order - nodes in the order their shortest distance became final
+    """
+    dist = {start: 0}
+    prev = {start: None}
+    order = []
+    done = set()
+    heap = MinHeap()
+    heap.push(0, start)
+    while not heap.is_empty():
+        d, node = heap.pop()
+        if node in done:
+            continue
+        done.add(node)
+        order.append(node)
+        if node == goal:
+            break
+        for other, weight in graph.neighbours(node):
+            if other not in dist or d + weight < dist[other]:
+                dist[other] = d + weight
+                prev[other] = node
+                heap.push(dist[other], other)
+    return dist, prev, order
+
+
+def build_path(prev, goal):
+    """Walk back from goal to start through prev, then reverse."""
+    if goal not in prev:
+        return []
+    path = []
+    node = goal
+    while node is not None:
+        path.append(node)
+        node = prev[node]
+    path.reverse()
+    return path

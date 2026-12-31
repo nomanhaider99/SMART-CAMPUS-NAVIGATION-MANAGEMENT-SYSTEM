@@ -8,17 +8,28 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let S = null; // latest state from the server
 
-// Map layout (illustrative positions based on the directions in main.py)
-const POS = {
-  "Main Gate": [400, 490], "Admin Block": [400, 380], "Library": [180, 380],
-  "CS Department": [400, 250], "Lab Block": [610, 250], "Cafeteria": [180, 240],
-  "Hostel": [180, 100], "Sports Ground": [400, 100], "Auditorium": [630, 110],
+// Building shapes, copied from the SMIU campus sketch: [x, y, width, height, label lines].
+// Doors, walkways and distances are NOT here: they are the graph in campus.py.
+const SHAPES = {
+  "Main Gate": [522, 428, 76, 24, ["Main Gate"]],
+  "Admin Office": [474, 290, 55, 78, ["Admin", "Office"]],
+  "Talpur House": [330, 290, 138, 82, ["Talpur House"]],
+  "Masjid 1": [240, 66, 66, 70, ["Masjid 1"]],
+  "Masjid 2": [238, 167, 63, 43, ["Masjid 2"]],
+  "Main Building": [60, 92, 140, 90, ["Main Building"]],
+  "Library One": [118, 297, 94, 76, ["Library One"]],
+  "GRC": [545, 66, 76, 110, ["GRC"]],
+  "Cafeteria": [630, 104, 88, 62, ["Cafeteria"]],
+  "Abandoned Building": [726, 146, 92, 74, ["Abandoned", "Building"]],
+  "SMIU School": [672, 282, 118, 106, ["SMIU School"]],
+  "Youth Development Center": [802, 282, 146, 120, ["Youth", "Development", "Center"], "Indoor sports area"],
+  "SMIU Model School": [965, 232, 156, 150, ["SMIU Model", "School"]],
+  "IT Tower": [832, 62, 120, 120, ["IT Tower"], "Ground + 6 floors"],
 };
-const ROADS = [
-  ["Main Gate", "Admin Block"], ["Admin Block", "Library"], ["Admin Block", "CS Department"],
-  ["CS Department", "Lab Block"], ["Library", "Cafeteria"], ["Cafeteria", "Hostel"],
-  ["Hostel", "Sports Ground"], ["Lab Block", "Auditorium"],
-];
+const FLOOR = { x: 985, y: 8, w: 250, h: 27, shaft: 1000 };  // IT Tower floor-by-floor drawing
+let plan = null;       // { route, walked } currently drawn on the map
+let lastPlace = null;  // current location at the previous redraw
+let walking = false;   // true while the pin is moving
 
 // ---------------------------------------------------------------- Python engine
 // Two ways to run the SAME Python code (campus.py + structures.py):
@@ -113,8 +124,9 @@ function render() {
   $("#hereName").textContent = S.current;
   $("#hereInfo").textContent = S.current_info;
   $("#backBtn").disabled = S.back_stack.length === 0;
-  renderMap();
+  renderPlanner();
   renderPlaces();
+  renderTrip();
   renderStack();
   renderList();
   renderQueue();
@@ -122,27 +134,142 @@ function render() {
   renderRoomHelpers();
 }
 
+// Where a graph node sits on the drawing
+const floorOf = (name) => S.floors.indexOf(name);
+const floorY = (f) => FLOOR.y + (S.floors.length - 1 - f) * FLOOR.h + FLOOR.h / 2;
+const placeNo = (name) => S.places.findIndex((p) => p[0] === name) + 1;
+const pointOf = (name) => (floorOf(name) > 0 ? [FLOOR.shaft, floorY(floorOf(name))] : S.nodes[name]);
+// The way from the IT Tower door to the bottom of its stairs
+const towerLink = () => [S.nodes["IT Tower"], [880, 200], [972, 200], [972, floorY(0)], [FLOOR.shaft, floorY(0)]];
+
+function edgePoints(a, b) {
+  if (floorOf(a) === 0 && floorOf(b) === 1) return [...towerLink(), pointOf(b)];
+  if (floorOf(a) === 1 && floorOf(b) === 0) return [pointOf(a), ...towerLink().reverse()];
+  return [pointOf(a), pointOf(b)];
+}
+const toPath = (pts) => "M" + pts.map((p) => p.join(" ")).join("L");
+const routePath = (r) => toPath(r.legs.flatMap((l) => edgePoints(l.from, l.to)));
+
+function renderPlanner() {
+  const from = $("#fromSel"), to = $("#toSel");
+  if (!from.options.length) {
+    const opt = (p) => `<option value="${placeNo(p[0])}">${esc(p[0])}${floorOf(p[0]) > 0 ? ` (floor ${floorOf(p[0])})` : ""}</option>`;
+    const groups = `<optgroup label="Buildings and areas">${S.places.filter((p) => floorOf(p[0]) < 1).map(opt).join("")}</optgroup>` +
+      `<optgroup label="Inside IT Tower">${S.places.filter((p) => floorOf(p[0]) > 0).map(opt).join("")}</optgroup>`;
+    from.innerHTML = groups;
+    to.innerHTML = `<option value="">Choose a destination</option>` + groups;
+    from.value = placeNo(S.current);
+  }
+  // If we moved (even from another window), "From" follows our real location
+  if (lastPlace && lastPlace !== S.current && from.value === String(placeNo(lastPlace))) from.value = placeNo(S.current);
+  lastPlace = S.current;
+  renderMap();
+  renderRoute();
+}
+
 function renderMap() {
-  const svg = $("#map");
-  const trees = [[90, 470], [120, 500], [700, 470], [740, 500], [720, 380], [70, 200], [290, 170], [520, 170], [770, 230], [520, 470], [280, 470], [60, 60], [770, 40]]
-    .map(([x, y]) => `<circle class="tree" cx="${x}" cy="${y}" r="${14 + ((x + y) % 9)}"/>`).join("");
-  const roads = ROADS.map(([a, b]) => `<line class="path" x1="${POS[a][0]}" y1="${POS[a][1]}" x2="${POS[b][0]}" y2="${POS[b][1]}"/>`).join("");
-  const prev = S.back_stack[S.back_stack.length - 1];
-  const trail = prev ? `<line class="trail" x1="${POS[prev][0]}" y1="${POS[prev][1]}" x2="${POS[S.current][0]}" y2="${POS[S.current][1]}"/>` : "";
-  const blds = S.places.map((p, i) => {
-    const [x, y] = POS[p[0]] || [400, 270];
-    const w = Math.max(110, p[0].length * 8.2 + 34);
-    const cls = p[0] === S.current ? "current" : S.recent.includes(p[0]) ? "recent" : "";
-    return `<g class="bld ${cls}" data-n="${i + 1}" tabindex="0" role="button" aria-label="Go to ${esc(p[0])}">
-      <title>${esc(p[0])}: ${esc(p[1])}</title>
-      <rect x="${x - w / 2}" y="${y - 22}" width="${w}" height="44" rx="10"/>
-      <text class="num" x="${x - w / 2 + 10}" y="${y + 4}">${i + 1}</text>
-      <text x="${x + 6}" y="${y + 5}" text-anchor="middle">${esc(p[0])}</text>
-    </g>`;
+  const from = Number($("#fromSel").value), to = Number($("#toSel").value);
+  const roads = S.edges.filter((e) => e[3] === "walk").map(([a, b]) => `<path class="path" d="${toPath(edgePoints(a, b))}"/>`).join("") +
+    `<path class="path stairs" d="${toPath(towerLink())}"/>`;
+  const ground = `<rect class="ground" x="345" y="60" width="186" height="172" rx="12"/>`;
+
+  const open = (name, shape, label) => bld(name, "open", shape + label);
+  function bld(name, extra, inner) {
+    const n = placeNo(name);
+    const cls = [extra, n === to ? "to" : n === from ? "from" : S.recent.includes(name) ? "recent" : ""].join(" ");
+    return `<g class="bld ${cls}" data-n="${n}" tabindex="0" role="button" aria-label="Route to ${esc(name)}">
+      <title>${esc(name)}: ${esc(S.places[n - 1][1])}</title>${inner}</g>`;
+  }
+  const text = (x, y, s, cls = "", anchor = "middle") => `<text class="${cls}" x="${x}" y="${y}" text-anchor="${anchor}">${esc(s)}</text>`;
+
+  const buildings = Object.entries(SHAPES).map(([name, [x, y, w, h, lines, note]]) => {
+    const rows = lines.length + (note ? 1 : 0);
+    const top = y + h / 2 - (rows - 1) * 8 + 4.5;
+    return bld(name, "", `<rect class="shape" x="${x}" y="${y}" width="${w}" height="${h}" rx="9"/>` +
+      lines.map((l, i) => text(x + w / 2, top + i * 16, l)).join("") +
+      (note ? text(x + w / 2, top + lines.length * 16 + 1, note, "minor") : ""));
   }).join("");
-  const [cx, cy] = POS[S.current];
-  const pin = `<g transform="translate(${cx},${cy - 34})"><path class="pin" d="M0 0c-7-9-11-14-11-19a11 11 0 1 1 22 0c0 5-4 10-11 19Z"/><circle cx="0" cy="-19" r="4" fill="#fff"/></g>`;
-  svg.innerHTML = trees + roads + trail + blds + pin;
+  const areas = open("Garden", `<rect class="shape" x="12" y="228" width="112" height="86" rx="22"/>`, text(68, 276, "Garden")) +
+    open("Sitting Area", `<circle class="shape" cx="272" cy="250" r="37"/>`, text(272, 230, "Sitting") + text(272, 245, "Area")) +
+    open("Ground + Parking", `<rect class="shape" x="372" y="82" width="126" height="34" rx="9"/>`, text(435, 104, "Ground + Parking"));
+  const gates = `<rect class="gate" x="404" y="228" width="32" height="8" rx="3"/><rect class="gate" x="527" y="186" width="8" height="32" rx="3"/>` +
+    text(446, 225, "Gate", "minor", "start") + text(522, 184, "Gate", "minor", "end") + text(594, 384, "Entrance", "minor", "start");
+
+  const floors = S.floors.map((name, f) => {
+    const y = floorY(f) - FLOOR.h / 2;
+    return bld(name, "floor", `<rect class="shape" x="${FLOOR.x}" y="${y + 1}" width="${FLOOR.w}" height="${FLOOR.h - 2}" rx="4"/>` +
+      text(FLOOR.shaft + 26, y + 18, f === 0 ? "G" : f, "floor-no") + text(FLOOR.shaft + 44, y + 18, f === 0 ? "Admin and faculty offices" : name, "", "start"));
+  }).join("") + `<path class="path stairs" style="pointer-events:none" d="M${FLOOR.shaft} ${floorY(0)}V${floorY(6)}"/>`;
+
+  let overlay = "";
+  if (plan) {
+    const [gx, gy] = pointOf(plan.route.to);
+    overlay = `<path id="routeLine" class="route ${plan.walked ? "walked" : ""}" d="${routePath(plan.route)}"/>` +
+      (plan.walked ? "" : `<circle class="goal" cx="${gx}" cy="${gy}" r="7"/>`);
+  }
+  if ($("#graphToggle").checked) {
+    overlay += S.edges.map(([a, b, m]) => {
+      const [[x1, y1], [x2, y2]] = [pointOf(a), pointOf(b)];
+      if (floorOf(a) >= 0 && floorOf(b) >= 0) return "";
+      const flat = Math.abs(y1 - y2) < Math.abs(x1 - x2);
+      return `<text class="g-w" x="${(x1 + x2) / 2 + (flat ? 0 : 6)}" y="${(y1 + y2) / 2 + (flat ? -10 : 4)}" text-anchor="${flat ? "middle" : "start"}">${m}</text>`;
+    }).join("") + [...Object.keys(S.nodes), ...S.floors.slice(1)].map((n) => {
+      const [x, y] = pointOf(n);
+      return `<circle class="g-node" cx="${x}" cy="${y}" r="4.5"/>`;
+    }).join("");
+  }
+  const [px, py] = pointOf(S.current);
+  const pin = `<g id="pin" class="pin-g" transform="translate(${px},${py})"><path class="pin" d="M0 0c-7-9-11-14-11-19a11 11 0 1 1 22 0c0 5-4 10-11 19Z"/><circle cx="0" cy="-19" r="4" fill="#fff"/></g>`;
+  const focused = document.activeElement?.closest?.("#map .bld");
+  const refocus = focused && `.bld[data-n="${focused.dataset.n}"]${focused.classList.contains("floor") ? ".floor" : ""}`;
+  $("#map").innerHTML = ground + roads + areas + buildings + floors + gates + overlay + pin;
+  if (refocus) $("#map").querySelector(refocus)?.focus();     // redrawing must not lose keyboard focus
+}
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+function duration(sec) {
+  return sec < 60 ? "Under 1 min" : `About ${Math.round(sec / 60)} min`;
+}
+function floorsText(r) {
+  if (r.up) return [`${r.up} up`, "Floors to climb"];
+  if (r.down) return [`${r.down} down`, "Floors to descend"];
+  return ["None", "Floors to climb"];
+}
+const TURN_ICON = {
+  start: "M12 20V5m-6 6 6-6 6 6", left: "M19 20v-7a3 3 0 0 0-3-3H5m5-5-5 5 5 5", right: "M5 20v-7a3 3 0 0 1 3-3h11m-5-5 5 5-5 5",
+  up: "M3 20h5v-5h5v-5h5V5h3", down: "M3 5h3v5h5v5h5v5h5",
+};
+function stepText(s) {
+  const to = `<b>${esc(s.to)}</b>`;
+  if (s.kind === "stairs") return `Take the stairs ${s.turn} ${plural(s.floors, "floor")} to ${to}`;
+  if (s.turn === "start") return `From ${esc(s.at)}, walk to ${to}`;
+  return `Turn ${s.turn} at ${esc(s.at)}, walk to ${to}`;
+}
+
+function renderRoute() {
+  const box = $("#routeSummary");
+  $("#stepsCard").hidden = $("#traceCard").hidden = !plan;
+  if (!plan) {
+    box.innerHTML = `<span class="muted">Choose a destination to see the distance, walking time and floors to climb.</span>`;
+    return;
+  }
+  const r = plan.route;
+  const [floors, floorLabel] = floorsText(r);
+  const stat = (value, label) => `<div class="stat"><b>${value}</b><small>${label}</small></div>`;
+  const action = plan.walked ? `<span class="muted">You are here. Choose your next place.</span>`
+    : r.from === S.current ? `<button type="button" class="btn primary" id="walkBtn">Walk this route</button>`
+    : r.to === S.current ? `<span class="muted">You are already at ${esc(r.to)}</span>`
+    : `<button type="button" class="btn" id="fromHereBtn">Start from my location</button>`;
+  const label = plan.walked ? `${esc(r.from)} to ${esc(r.to)}` : "Shortest distance";
+  box.innerHTML = stat(`${r.metres} m`, label + (r.stairs_metres ? `, ${r.stairs_metres} m on stairs` : "")) +
+    stat(duration(r.seconds), "Walking time") + stat(floors, floorLabel) +
+    (plan.walked ? stat(`${S.trip_metres} m`, "Trip total") : "") + `<div class="walk">${action}</div>`;
+
+  $("#routeSteps").innerHTML = r.steps.map((s) => `<li>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${TURN_ICON[s.turn]}" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>${stepText(s)}</span><span class="m">${s.metres} m</span></li>`).join("");
+  $("#traceTable").innerHTML = `<tr><th>Order</th><th>Node settled</th><th>Distance</th><th>Came from</th></tr>` +
+    r.trace.map((t, i) => `<tr class="${r.path.includes(t.node) ? "on" : ""}"><td>${i + 1}</td><td>${esc(t.node)}</td><td>${t.metres} m</td><td>${esc(t.prev || "start")}</td></tr>`).join("");
 }
 
 function renderPlaces() {
@@ -150,8 +277,18 @@ function renderPlaces() {
     <div class="place ${p[0] === S.current ? "current" : ""}">
       <span class="n">${i + 1}</span>
       <div><b>${esc(p[0])}</b><small>${esc(p[1])}</small></div>
-      ${p[0] === S.current ? '<span class="ds-tag">here</span>' : `<button class="btn small go-btn" data-n="${i + 1}">Go</button>`}
+      ${p[0] === S.current ? '<span class="ds-tag">here</span>' : `<button class="btn small route-btn" data-n="${i + 1}" aria-label="Route to ${esc(p[0])}">${S.distances[p[0]]} m</button>`}
     </div>`).join("");
+}
+
+// Every walk so far, newest first, with the distance from the last place
+function renderTrip() {
+  const legs = S.trip;
+  $("#tripList").innerHTML = legs.length
+    ? legs.map((l, i) => `<li><span>${i + 1}. ${esc(l.from)} → ${esc(l.to)}<small>${duration(l.seconds)}${l.up ? `, ${plural(l.up, "floor")} up` : ""}${l.down ? `, ${plural(l.down, "floor")} down` : ""}</small></span><b>${l.metres} m</b></li>`).reverse().join("")
+    : '<li class="empty">No walks yet. Your first one starts here.</li>';
+  $("#tripTotal").hidden = !legs.length;
+  $("#tripTotal").innerHTML = `<span>Total for ${plural(legs.length, "walk")}</span><b>${S.trip_metres} m</b>`;
 }
 
 function renderStack() {
@@ -186,7 +323,7 @@ function renderTimetable() {
       const b = S.approved.find((a) => a[1] === r[0] && a[2] === h);
       return b ? `<td class="booked" title="${esc(b[0])}">${esc(b[0] || "✓")}</td>` : "<td></td>";
     }).join("");
-    return `<tr><th class="room">${esc(r[0])}<small>${esc(r[1])} · ${r[2]} seats</small></th>${cells}</tr>`;
+    return `<tr><th class="room">${esc(r[0])}<small>${esc(r[2])}</small></th>${cells}</tr>`;
   }).join("");
   $("#timetable").innerHTML = head + rows;
 }
@@ -195,7 +332,7 @@ let roomHelpersDone = false;
 function renderRoomHelpers() {
   if (roomHelpersDone) return;
   roomHelpersDone = true;
-  $("#roomCodes").innerHTML = S.rooms.map((r) => `<option value="${esc(r[0])}">${esc(r[1])}</option>`).join("");
+  $("#roomCodes").innerHTML = S.rooms.map((r) => `<option value="${esc(r[0])}">${esc(r[2])}</option>`).join("");
   $("#roomChips").innerHTML = S.rooms.map((r) => `<button type="button" class="chip" data-code="${esc(r[0])}">${esc(r[0])}</button>`).join("") +
     `<button type="button" class="chip" data-code="XYZ-9">XYZ-9 (missing)</button>`;
   $("#binaryViz").innerHTML = roomCells();
@@ -205,13 +342,70 @@ const roomCells = () => S.rooms.map((r, i) => `<div class="cell"><span class="id
 const placeCells = () => S.places.map((p, i) => `<div class="cell"><span class="idx">${i}</span>${esc(p[0])}</div>`).join("");
 
 // ---------------------------------------------------------------- actions
+// Ask Python for the shortest route between the two chosen places
+let routeRun = 0;
+async function findRoute() {
+  const from = $("#fromSel").value, to = $("#toSel").value;
+  const run = ++routeRun;
+  plan = null;
+  if (!to) return renderPlanner();
+  const r = await api("find_route", { from, to });
+  if (run !== routeRun) return;      // a newer choice was made meanwhile
+  if ($("#fromSel").value !== from) return findRoute();   // our location changed: measure from there
+  if (r.ok) plan = { route: r.route, walked: false };
+  else toast(r.message, false);
+  renderPlanner();
+}
+
+function setDestination(n) {
+  if (walking) return;
+  $("#toSel").value = n;
+  return findRoute();
+}
+
+// After a move: start from the new place and keep the walked route visible
+function showMove(route) {
+  routeRun++;
+  plan = { route, walked: true };
+  $("#fromSel").value = placeNo(S.current);
+  $("#toSel").value = "";
+  renderPlanner();
+}
+
+async function walkRoute() {
+  if (!plan || walking) return;
+  walking = true;
+  const controls = [$("#walkBtn"), $("#fromSel"), $("#toSel")];
+  controls.forEach((c) => (c.disabled = true));
+  const line = $("#routeLine"), pin = $("#pin");
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const total = line.getTotalLength();
+    const time = Math.min(3200, 700 + total * 2.5);
+    const start = performance.now();
+    while (true) {
+      const t = Math.min(1, (performance.now() - start) / time);
+      const p = line.getPointAtLength(total * t);
+      pin.setAttribute("transform", `translate(${p.x},${p.y})`);
+      if (t === 1) break;
+      await sleep(16);
+    }
+  }
+  try { await goTo(placeNo(plan.route.to)); } finally {
+    walking = false;
+    controls.forEach((c) => (c.disabled = false));
+  }
+}
+
 async function goTo(n) {
   const r = await api("go_to", { n });
+  if (r.ok) showMove(r.route);
   toast(r.ok ? `${r.message}: ${r.detail}` : r.message, r.ok);
 }
 
 async function goBack() {
+  if (walking) return;
   const r = await api("go_back", {});
+  if (r.ok) showMove(r.route);
   toast(r.message, r.ok);
 }
 
@@ -237,7 +431,7 @@ async function searchPlace(word) {
         return `<div class="result"><b>${esc(p[0])}</b><small>${esc(p[1])}</small>
           ${p[0] === S.current ? '<small>You are here</small>' : `<button class="btn small go go-btn" data-n="${n}">Walk here →</button>`}</div>`;
       }).join("")
-    : `<div class="result miss"><b>no place found</b><small>Try a shorter word, like “block”.</small></div>`;
+    : `<div class="result miss"><b>no place found</b><small>Try a shorter word, like “masjid”.</small></div>`;
 }
 
 // Binary search with low / mid / high animation
@@ -274,13 +468,13 @@ async function findRoom(code) {
     const n = S.places.findIndex((p) => p[0] === r.room[1]) + 1;
     $("#roomResult").innerHTML = `<div class="result"><b>${esc(r.room[0])}</b><small>${esc(r.message)}</small>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        ${r.room[1] === S.current ? "" : `<button class="btn small go go-btn" data-n="${n}">Walk to ${esc(r.room[1])} →</button>`}
+        ${r.room[1] === S.current || !n ? "" : `<button class="btn small go go-btn" data-n="${n}">Walk to ${esc(r.room[1])} →</button>`}
         <button class="btn small go" data-book="${esc(r.room[0])}">Book this room</button>
       </div></div>`;
   } else {
     cells.forEach((c) => { c.classList.add("out"); c.querySelector(".mark")?.remove(); });
     stepsEl.insertAdjacentHTML("beforeend", `<li>low &gt; high → the search space is empty, so <b>room not found</b> (returns -1).</li>`);
-    $("#roomResult").innerHTML = `<div class="result miss"><b>room not found</b><small>Codes are like CS-101, LIB-1, AUD-1.</small></div>`;
+    $("#roomResult").innerHTML = `<div class="result miss"><b>room not found</b><small>Codes are like LAB-201 or CLASS-301.</small></div>`;
   }
 }
 
@@ -315,8 +509,16 @@ async function processBookings() {
 
 // ---------------------------------------------------------------- wiring
 document.addEventListener("click", (e) => {
-  const go = e.target.closest(".go-btn, .bld");
-  if (go) return goTo(Number(go.dataset.n));
+  const go = e.target.closest(".go-btn");
+  if (go) return walking ? undefined : goTo(Number(go.dataset.n));
+  const dest = e.target.closest(".route-btn, .bld");
+  if (dest) {
+    setDestination(dest.dataset.n);
+    if (dest.matches(".route-btn")) $(".map-card").scrollIntoView({ block: "start", behavior: "smooth" });
+    return;
+  }
+  if (e.target.closest("#walkBtn")) return walkRoute();
+  if (e.target.closest("#fromHereBtn")) { $("#fromSel").value = placeNo(S.current); return findRoute(); }
   const chip = e.target.closest(".chip");
   if (chip) { $("#roomInput").value = chip.dataset.code; return findRoom(chip.dataset.code); }
   const book = e.target.closest("[data-book]");
@@ -325,7 +527,7 @@ document.addEventListener("click", (e) => {
   if (tab) return showView(tab.dataset.view);
 });
 document.addEventListener("keydown", (e) => {
-  if ((e.key === "Enter" || e.key === " ") && e.target.closest?.(".bld")) { e.preventDefault(); goTo(Number(e.target.closest(".bld").dataset.n)); }
+  if ((e.key === "Enter" || e.key === " ") && e.target.closest?.(".bld")) { e.preventDefault(); setDestination(e.target.closest(".bld").dataset.n); }
 });
 
 function showView(name) {
@@ -336,12 +538,26 @@ function showView(name) {
 }
 
 $("#backBtn").addEventListener("click", goBack);
+$("#routeForm").addEventListener("submit", (e) => e.preventDefault());
+$("#fromSel").addEventListener("change", () => { if (!walking) findRoute(); });
+$("#toSel").addEventListener("change", () => { if (!walking) findRoute(); });
+$("#swapBtn").addEventListener("click", () => {
+  if (walking || !$("#toSel").value) return;
+  [$("#fromSel").value, $("#toSel").value] = [$("#toSel").value, $("#fromSel").value];
+  findRoute();
+});
+$("#graphToggle").addEventListener("change", renderMap);
 $("#searchForm").addEventListener("submit", (e) => { e.preventDefault(); searchPlace($("#searchInput").value); });
 $("#roomForm").addEventListener("submit", (e) => { e.preventDefault(); findRoom($("#roomInput").value); });
 $("#bookForm").addEventListener("submit", bookRoom);
 $("#processBtn").addEventListener("click", processBookings);
 $("#resetBtn").addEventListener("click", async () => {
+  if (walking) return;
+  plan = null; routeRun++;
+  $("#toSel").value = "";
   await api("reset", {});
+  $("#fromSel").value = placeNo(S.current);
+  renderPlanner();
   $("#processLog").innerHTML = ""; $("#searchResults").innerHTML = ""; $("#roomResult").innerHTML = "";
   $("#binarySteps").innerHTML = ""; $("#linearNote").textContent = "";
   $("#binaryViz").innerHTML = roomCells(); $("#linearViz").innerHTML = placeCells();

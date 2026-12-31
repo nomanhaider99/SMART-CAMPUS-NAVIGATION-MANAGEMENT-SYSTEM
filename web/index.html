@@ -47,17 +47,49 @@
   <main>
     <!-- ================= NAVIGATE ================= -->
     <section class="view active" id="view-navigate">
+      <div class="card map-card">
+        <div class="card-head">
+          <div>
+            <h2>Find the shortest route</h2>
+            <p class="hint">Choose two places, or click a building or an IT Tower floor to set your destination</p>
+          </div>
+          <span class="ds-tag graph">Weighted Graph · Dijkstra</span>
+        </div>
+        <form id="routeForm" class="route-form">
+          <label>From <select id="fromSel"></select></label>
+          <button type="button" class="icon-btn" id="swapBtn" title="Swap from and to" aria-label="Swap from and to">
+            <svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <label>To <select id="toSel"></select></label>
+        </form>
+        <div id="routeSummary" class="route-summary" aria-live="polite"></div>
+        <div class="map-scroll">
+          <svg id="map" viewBox="0 0 1250 460" role="group" aria-label="SMIU campus map"></svg>
+        </div>
+        <div class="map-foot">
+          <label class="check"><input type="checkbox" id="graphToggle"> Show graph (nodes and distances)</label>
+          <span class="hint">Distances are estimates from the campus sketch, not measured.</span>
+        </div>
+      </div>
+
       <div class="grid nav-grid">
         <div class="stack-col">
-        <div class="card map-card">
+        <div class="card" id="stepsCard" hidden>
+          <div class="card-head">
+            <h3>Directions</h3>
+            <span class="ds-tag graph">Path</span>
+          </div>
+          <ol id="routeSteps" class="dirs"></ol>
+        </div>
+        <div class="card" id="traceCard" hidden>
           <div class="card-head">
             <div>
-              <h2>Campus map</h2>
-              <p class="hint">Click any building to walk there</p>
+              <h3>How the graph found it</h3>
+              <p class="hint">Dijkstra always settles the nearest unvisited node next. Highlighted rows are on the final path.</p>
             </div>
-            <span class="ds-tag">Menu 1 · 4</span>
+            <span class="ds-tag graph">Min-heap</span>
           </div>
-          <svg id="map" viewBox="0 0 800 540" role="img" aria-label="Campus map"></svg>
+          <div class="trace-wrap"><table id="traceTable" class="trace"></table></div>
         </div>
         <div class="card">
           <div class="card-head">
@@ -77,6 +109,16 @@
               <svg viewBox="0 0 24 24" width="16" height="16"><path d="M10 6 4 12l6 6M4 12h16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
               Go back
             </button>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Your trip</h3>
+              <span class="ds-tag graph">Dijkstra per leg</span>
+            </div>
+            <p class="hint">Each visit adds the shortest distance from your last place to the new one.</p>
+            <ol id="tripList" class="trip"></ol>
+            <p id="tripTotal" class="trip-total"></p>
           </div>
 
           <div class="card">
@@ -107,7 +149,7 @@
           <div class="card-head">
             <div>
               <h2>Search a place</h2>
-              <p class="hint">Type part of a name, e.g. “lab” or “block”</p>
+              <p class="hint">Type part of a name, e.g. “lab” or “masjid”</p>
             </div>
             <span class="ds-tag search">Linear Search · O(n)</span>
           </div>
@@ -129,7 +171,7 @@
             <span class="ds-tag search">Binary Search · O(log n)</span>
           </div>
           <form id="roomForm" class="inline-form">
-            <input id="roomInput" placeholder="room code, e.g. CS-LAB" autocomplete="off" list="roomCodes">
+            <input id="roomInput" placeholder="room code, e.g. LAB-203" autocomplete="off" list="roomCodes">
             <button class="btn primary">Find</button>
           </form>
           <div id="roomChips" class="chips"></div>
@@ -150,7 +192,7 @@
           </div>
           <form id="bookForm" class="form">
             <label>Room code
-              <input id="bookCode" placeholder="e.g. LIB-1" list="roomCodes" autocomplete="off">
+              <input id="bookCode" placeholder="e.g. CLASS-301" list="roomCodes" autocomplete="off">
             </label>
             <label>Your name
               <input id="bookName" placeholder="e.g. Ali" autocomplete="off">
@@ -230,7 +272,7 @@ req = booking_queue.dequeue()</pre>
         <article class="card ds-card">
           <span class="ds-tag search">Linear Search</span>
           <h3>Search places &amp; clash check</h3>
-          <p>Checks every item one by one. Works on unsorted data and partial matches (“lab” finds “Lab Block”).</p>
+          <p>Checks every item one by one. Works on unsorted data and partial matches (“lab” finds “Labs 201-204”).</p>
           <dl><dt>time</dt><dd>O(n)</dd></dl>
           <pre>linear_search(places, lambda p: word in p[0].lower())</pre>
         </article>

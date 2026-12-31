@@ -156,21 +156,70 @@ input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .form { display: grid; gap: 14px; }
 .form label { display: grid; gap: 6px; font-size: .85rem; font-weight: 600; color: var(--muted); }
 
+/* ---------- route planner ---------- */
+[hidden] { display: none !important; }
+.ds-tag.graph { background: var(--accent-soft); color: var(--accent); }
+.route-form { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; align-items: end; }
+.route-form label { display: grid; gap: 6px; font-size: .85rem; font-weight: 600; color: var(--muted); min-width: 0; }
+.route-form .icon-btn { height: 44px; width: 44px; }
+select {
+  font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 10px; padding: 10px 12px; width: 100%; min-width: 0; height: 44px;
+}
+select:focus-visible, .btn:focus-visible, .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.route-summary {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; min-height: 76px;
+  padding: 12px 16px; border-radius: 12px; background: var(--surface-2);
+}
+.stat small { display: block; color: var(--muted); font-size: .8rem; }
+.stat b { font-size: 1.35rem; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.route-summary .walk { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.map-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; align-items: center; }
+.check { display: inline-flex; gap: 8px; align-items: center; font-size: .88rem; font-weight: 600; cursor: pointer; }
+.check input { width: 18px; height: 18px; padding: 0; accent-color: var(--accent); }
+
+.dirs { list-style: none; margin: 0; padding: 0; display: grid; }
+.dirs li { display: grid; grid-template-columns: 28px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); }
+.dirs li:first-child { border-top: 0; }
+.dirs svg { width: 22px; height: 22px; color: var(--accent); }
+.dirs .m { color: var(--muted); font-variant-numeric: tabular-nums; font-size: .88rem; }
+.trip { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; }
+.trip li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); font-size: .88rem; }
+.trip li:first-child { border-top: 0; }
+.trip small { display: block; color: var(--muted); }
+.trip b, .trip-total b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.trip-total { display: flex; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 2px solid var(--border); font-weight: 600; }
+.trace-wrap { overflow: auto; max-height: 330px; }
+.trace { border-collapse: collapse; width: 100%; font-size: .84rem; }
+.trace th { text-align: left; color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--surface); padding: 6px 10px; }
+.trace td { padding: 6px 10px; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.trace tr.on td { background: var(--accent-soft); font-weight: 600; }
+
 /* ---------- map ---------- */
-#map { width: 100%; height: auto; border-radius: 12px; background: var(--map-ground); display: block; }
+.map-scroll { overflow-x: auto; border-radius: 12px; }
+#map { width: 100%; min-width: 900px; height: auto; border-radius: 12px; background: var(--map-ground); display: block; }
+#map text { font: 600 13px Inter, system-ui, sans-serif; fill: var(--text); pointer-events: none; }
 #map .path { stroke: var(--map-path); stroke-width: 14; stroke-linecap: round; fill: none; }
-#map .trail { stroke: var(--accent); stroke-width: 4; stroke-dasharray: 8 8; fill: none; opacity: .8; animation: dash 1s linear infinite; }
-@keyframes dash { to { stroke-dashoffset: -16; } }
-#map .bld { cursor: pointer; }
-#map .bld rect { fill: var(--surface); stroke: var(--border); stroke-width: 1.5; transition: fill .2s, stroke .2s; }
-#map .bld:hover rect { stroke: var(--accent); }
-#map .bld text { fill: var(--text); font: 600 13px Inter, system-ui, sans-serif; pointer-events: none; }
-#map .bld .num { fill: var(--muted); font-size: 11px; }
-#map .bld.current rect { fill: var(--accent); stroke: var(--accent); }
-#map .bld.current text { fill: var(--accent-text); }
-#map .bld.recent rect { stroke: var(--list); stroke-width: 2.5; }
+#map .stairs { stroke-width: 8; }
+#map .route { stroke: var(--accent); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; fill: none; pointer-events: none; }
+#map .walked { opacity: .45; }
+#map .ground { fill: color-mix(in srgb, var(--ok) 14%, var(--map-ground)); stroke: color-mix(in srgb, var(--ok) 45%, var(--map-ground)); stroke-width: 2; }
+#map .bld { cursor: pointer; outline: none; }
+#map .shape { fill: var(--surface); stroke: var(--border); stroke-width: 1.5; }
+#map .bld.open .shape { fill: color-mix(in srgb, var(--ok) 22%, var(--map-ground)); stroke: color-mix(in srgb, var(--ok) 45%, var(--map-ground)); }
+#map .bld:hover .shape, #map .bld:focus-visible .shape { stroke: var(--accent); stroke-width: 2.5; }
+#map .bld.recent .shape { stroke: var(--list); stroke-width: 2.5; }
+#map .bld.from .shape { stroke: var(--accent); stroke-width: 2.5; }
+#map .bld.to .shape { fill: var(--accent); stroke: var(--accent); }
+#map .bld.to text { fill: var(--accent-text); }
+#map .gate { fill: var(--stack); }
+#map .minor { font-size: 11px; font-weight: 500; fill: var(--muted); }
+#map .floor-no { font-weight: 700; }
 #map .pin { fill: var(--bad); }
-#map .tree { fill: color-mix(in srgb, var(--ok) 35%, var(--map-ground)); }
+#map .pin-g { pointer-events: none; }
+#map .goal { fill: var(--surface); stroke: var(--accent); stroke-width: 4; pointer-events: none; }
+#map .g-node { fill: var(--surface); stroke: var(--text); stroke-width: 2; pointer-events: none; }
+#map .g-w { font: 600 11px var(--mono); paint-order: stroke; stroke: var(--map-ground); stroke-width: 4px; }
 
 .here-card h2 { font-size: 1.5rem; }
 .place-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; }
@@ -312,7 +361,10 @@ input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
   .here-pill { font-size: .8rem; }
   .card { padding: 16px; }
   .topbar { padding: 14px 16px; }
-  #map .bld text { font-size: 15px; }
+  .route-form { grid-template-columns: minmax(0, 1fr); }
+  .route-form .icon-btn { justify-self: center; }
+  .route-summary { gap: 10px 22px; }
+  .route-summary .walk { margin-left: 0; }
   .sub { display: none; }
   .inline-form { flex-direction: column; }
   .inline-form .btn { justify-self: stretch; }
